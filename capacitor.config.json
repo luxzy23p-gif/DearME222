@@ -1,0 +1,7 @@
+{
+  "appId": "com.finny4041.outdoorsim",
+  "appName": "Outdoor Sim",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" }
+}

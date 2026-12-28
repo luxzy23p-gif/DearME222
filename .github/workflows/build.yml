@@ -1,0 +1,63 @@
+name: Build Outdoor Sim APK
+
+on:
+  push:
+    branches: [outdoor-sim]
+  workflow_dispatch:
+
+concurrency:
+  group: outdoor-sim-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Pasang dependensi
+        run: npm install --no-audit --no-fund
+
+      - name: Jalankan tes
+        run: npm test
+
+      - name: Siapkan proyek Android
+        run: |
+          [ -d android ] || npx cap add android
+          node scripts/configure-android.mjs
+          npx cap sync android
+
+      - name: Pakai kunci debug tetap (agar APK baru bisa menimpa yang lama)
+        run: |
+          mkdir -p ~/.android
+          cp signing/debug.keystore ~/.android/debug.keystore
+
+      - name: Build APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Beri nama file APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk OutdoorSim.apk
+
+      - name: Unggah APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: OutdoorSim-APK
+          path: OutdoorSim.apk
+          if-no-files-found: error
+          retention-days: 30
