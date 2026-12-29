@@ -9,9 +9,13 @@
 
   // ---------- penyimpanan rekor & pengaturan ----------
   const KEY = 'outdoorsim.v1';
-  let save = { rec: {}, sound: true, last: {} };
+  let save = { rec: {}, sound: true, last: {}, char: null };
   try { const raw = JSON.parse(localStorage.getItem(KEY) || '{}'); if (raw && typeof raw === 'object') save = Object.assign(save, raw); } catch (e) { /* abaikan */ }
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* abaikan */ } };
+  const charOk = (c) => c && (c.sex === 'm' || c.sex === 'f') && ['skin', 'hair', 'top', 'bottom'].every((k) => /^#[0-9a-f]{6}$/i.test(c[k] || ''));
+  if (!charOk(save.char)) save.char = OS.Char.make('m');
+  save.char = Object.assign(OS.Char.make(save.char.sex), save.char);
+  OS.draw.player = save.char;
   const recOf = (mode, lv) => save.rec[mode + ':' + lv] || null;
 
   // ---------- suara sederhana ----------
@@ -99,22 +103,22 @@
     const def = (d) => { btnDefs.push(d); addBtn(d); return d; };
     if (mode === 'cycle') {
       def({ id: 'brake', label: 'REM', cls: 'warn', pos: [2, 5, 15, 22], down: () => (H.brake = true), up: () => (H.brake = false), key: ['ArrowDown', 's'] });
-      def({ id: 'gdn', label: 'Gigi \u2212', pos: [18, 5, 11, 16], down: () => { Cycle.shift(G.s, -1); }, key: ['z'] });
-      def({ id: 'gup', label: 'Gigi +', pos: [30, 5, 11, 16], down: () => { Cycle.shift(G.s, 1); }, key: ['x'] });
+      def({ id: 'gdn', label: 'Gigi \u2212', pos: [18, 5, 11, 14], down: () => { Cycle.shift(G.s, -1); }, key: ['z'] });
+      def({ id: 'gup', label: 'Gigi +', pos: [30, 5, 11, 14], down: () => { Cycle.shift(G.s, 1); }, key: ['x'] });
       def({ id: 'pedal', label: 'KAYUH', sub: 'ketuk cepat', cls: 'go big', pos: [74, 5, 24, 32], down: () => { if (Cycle.pedal(G.s)) sfx.pedal(); }, key: [' ', 'ArrowRight'] });
-      def({ id: 'jump', label: 'LOMPAT', cls: 'blue', pos: [57, 5, 16, 24], down: () => { if (Cycle.jump(G.s)) sfx.jump(); }, key: ['ArrowUp', 'w'] });
-      def({ id: 'drink', label: 'MINUM', cls: 'blue', pos: [57, 31, 16, 14], down: () => { if (Cycle.drink(G.s)) sfx.drink(); }, key: ['d'] });
+      def({ id: 'jump', label: 'LOMPAT', cls: 'blue', pos: [57, 5, 16, 18], down: () => { if (Cycle.jump(G.s)) sfx.jump(); }, key: ['ArrowUp', 'w'] });
+      def({ id: 'drink', label: 'MINUM', cls: 'blue', pos: [57, 24, 16, 12], down: () => { if (Cycle.drink(G.s)) sfx.drink(); }, key: ['d'] });
     } else if (mode === 'climb') {
       def({ id: 'dodge', label: 'HINDAR', sub: 'saat ada !', cls: 'warn big', pos: [2, 5, 20, 32], down: () => { if (Climb.dodge(G.s)) sfx.dodge(); }, key: ['ArrowUp', 'w'] });
-      def({ id: 'drink', label: 'MINUM', cls: 'blue', pos: [23, 5, 10, 17], down: () => { if (Climb.drink(G.s)) sfx.drink(); }, key: ['d'] });
-      def({ id: 'eat', label: 'MAKAN', cls: 'blue', pos: [34, 5, 10, 17], down: () => { if (Climb.eat(G.s)) sfx.drink(); }, key: ['f'] });
-      def({ id: 'jacket', label: 'JAKET', pos: [45, 5, 11, 17], down: () => { Climb.toggleJacket(G.s); }, key: ['j'] });
-      def({ id: 'rest', label: 'ISTIRAHAT', sub: 'tahan', pos: [57, 5, 16, 24], down: () => (H.rest = true), up: () => (H.rest = false), key: ['r', 'ArrowDown'] });
+      def({ id: 'drink', label: 'MINUM', cls: 'blue', pos: [23, 5, 10, 15], down: () => { if (Climb.drink(G.s)) sfx.drink(); }, key: ['d'] });
+      def({ id: 'eat', label: 'MAKAN', cls: 'blue', pos: [34, 5, 10, 15], down: () => { if (Climb.eat(G.s)) sfx.drink(); }, key: ['f'] });
+      def({ id: 'jacket', label: 'JAKET', pos: [45, 5, 11, 15], down: () => { Climb.toggleJacket(G.s); }, key: ['j'] });
+      def({ id: 'rest', label: 'ISTIRAHAT', sub: 'tahan', pos: [57, 5, 16, 18], down: () => (H.rest = true), up: () => (H.rest = false), key: ['r', 'ArrowDown'] });
       def({ id: 'walk', label: 'JALAN', sub: 'tahan', cls: 'go big', pos: [74, 5, 24, 40], down: () => (H.walk = true), up: () => (H.walk = false), key: [' ', 'ArrowRight'] });
     } else {
       def({ id: 'L', label: 'KIRI', sub: 'ketuk bergantian', cls: 'go big', pos: [2, 4, 30, 30], down: () => { if (Jog.tap(G.s, 'L')) sfx.step(); }, key: ['ArrowLeft', 'a'] });
-      def({ id: 'jump', label: 'LOMPAT', cls: 'blue', pos: [35, 4, 14, 24], down: () => { if (Jog.jump(G.s)) sfx.jump(); }, key: ['ArrowUp', 'w', ' '] });
-      def({ id: 'drink', label: 'MINUM', cls: 'blue', pos: [51, 4, 14, 24], down: () => { if (Jog.drink(G.s)) sfx.drink(); }, key: ['d'] });
+      def({ id: 'jump', label: 'LOMPAT', cls: 'blue', pos: [35, 4, 14, 16], down: () => { if (Jog.jump(G.s)) sfx.jump(); }, key: ['ArrowUp', 'w', ' '] });
+      def({ id: 'drink', label: 'MINUM', cls: 'blue', pos: [51, 4, 14, 16], down: () => { if (Jog.drink(G.s)) sfx.drink(); }, key: ['d'] });
       def({ id: 'R', label: 'KANAN', sub: 'ketuk bergantian', cls: 'go big', pos: [68, 4, 30, 30], down: () => { if (Jog.tap(G.s, 'R')) sfx.step(); }, key: ['ArrowRight', 'l'] });
     }
   }
@@ -144,9 +148,30 @@
         '</div><div class="bs">\u2605 ' + total + ' / ' + m.levels.length * 3 + '</div></button>';
     }
     show('<h1>OUTDOOR SIM</h1><div class="sub">Pilih petualanganmu</div><div class="cards">' + cards + '</div>' +
-      '<div class="tinyrow"><label><input type="checkbox" id="snd" ' + (save.sound ? 'checked' : '') + '> Suara</label></div>', true);
+      '<div class="tinyrow"><button class="chip" id="chr">\u{1F464} Karakter: ' + save.char.name + '</button><label><input type="checkbox" id="snd" ' + (save.sound ? 'checked' : '') + '> Suara</label></div>', true);
+    $('chr').addEventListener('click', charSelect);
     screenEl.querySelectorAll('.card').forEach((b) => b.addEventListener('click', () => levelSelect(b.dataset.mode)));
     $('snd').addEventListener('change', (e) => { save.sound = e.target.checked; persist(); });
+  }
+
+  function charSelect() {
+    const C = OS.Char;
+    let ch = Object.assign({}, save.char);
+    const sw = (key, list) => '<div class="sw" data-k="' + key + '">' + list.map((v) => '<i data-v="' + v + '" style="background:' + v + '" class="' + (ch[key] === v ? 'sel' : '') + '"></i>').join('') + '</div>';
+    const render = () => {
+      show('<h2>Pilih Karakter</h2><div class="chsel"><canvas id="pv" width="360" height="520"></canvas><div class="chctl">' +
+        '<div class="row"><button class="chip ' + (ch.sex === 'm' ? 'sel' : '') + '" data-sex="m">Cowok</button><button class="chip ' + (ch.sex === 'f' ? 'sel' : '') + '" data-sex="f">Cewek</button></div>' +
+        '<div class="swl">Baju</div>' + sw('top', C.TOPS) + '<div class="swl">Celana / rok</div>' + sw('bottom', C.BOTTOMS) +
+        '<div class="swl">Rambut</div>' + sw('hair', C.HAIRS) + '<div class="swl">Kulit</div>' + sw('skin', C.SKINS) +
+        '</div></div><div class="row"><button class="btn alt" id="cback">Batal</button><button class="btn" id="csave">Simpan</button></div>');
+      const draw = () => { const pc = $('pv').getContext('2d'); pc.clearRect(0, 0, 360, 520); pc.fillStyle = 'rgba(255,255,255,.08)'; pc.beginPath(); pc.ellipse(180, 478, 110, 18, 0, 0, 7); pc.fill(); C.drawFront(pc, ch, 180, 478, 2.55); };
+      draw();
+      screenEl.querySelectorAll('[data-sex]').forEach((b) => b.addEventListener('click', () => { const keep = { skin: ch.skin, hair: ch.hair, top: ch.top, bottom: ch.bottom }; ch = Object.assign(C.make(b.dataset.sex), keep); render(); }));
+      screenEl.querySelectorAll('.sw i').forEach((i) => i.addEventListener('click', () => { ch[i.parentNode.dataset.k] = i.dataset.v; render(); }));
+      $('cback').addEventListener('click', menu);
+      $('csave').addEventListener('click', () => { save.char = ch; OS.draw.player = ch; persist(); menu(); });
+    };
+    render();
   }
 
   function levelSelect(mode) {

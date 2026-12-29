@@ -53,3 +53,11 @@ body { display: flex; align-items: center; justify-content: center; }
 #rotate { position: fixed; inset: 0; background: #07141c; z-index: 10; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 20px; padding: 24px; }
 
 #screen.light { background: rgba(5, 15, 24, .38); }
+
+.chsel { display: flex; gap: calc(var(--u) * 20px); justify-content: center; align-items: center; margin: calc(var(--u) * 4px) 0; }
+#pv { width: calc(var(--u) * 150px); height: calc(var(--u) * 217px); background: rgba(255,255,255,.06); border-radius: calc(var(--u) * 14px); }
+.chctl { text-align: left; }
+.swl { font-size: calc(var(--u) * 11px); opacity: .8; margin: calc(var(--u) * 4px) 0 calc(var(--u) * 2px); }
+.sw { display: flex; gap: calc(var(--u) * 6px); }
+.sw i { width: calc(var(--u) * 26px); height: calc(var(--u) * 26px); border-radius: 50%; border: calc(var(--u) * 2px) solid #fff6; cursor: pointer; display: block; }
+.sw i.sel { border-color: #fff; box-shadow: 0 0 0 calc(var(--u) * 2px) #f4c542; }

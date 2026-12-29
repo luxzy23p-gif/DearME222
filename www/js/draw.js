@@ -81,140 +81,88 @@
     c.strokeStyle = col; c.lineWidth = 3; c.stroke();
   }
 
+
+  const V = OS.View3D, Ch = OS.Char;
+  const player = () => OS.draw.player || Ch.make('m');
+  const FOOT = 300;
+  const statusOf = (st) => (st > 66 ? 'Segar' : st > 33 ? 'Lelah' : 'Capek');
+  const statusCol = (st) => (st > 66 ? '#6ee89a' : st > 33 ? '#ffd966' : '#ff7a6a');
+  const clockAt = (min) => { const m = Math.floor(min) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+
+  // panel kiri-atas gaya contoh: jam + lokasi, status + detak jantung, tujuan
+  function hudLeft(c, o) {
+    panel(c, 10, 8, 196, 86);
+    text(c, o.clock, 22, 40, 30, '#fff');
+    text(c, o.place, 22, 58, 12, '#cfe6ff', 'left', false);
+    text(c, o.status, 22, 82, 15, statusCol(o.stamina));
+    text(c, '\u2764 ' + Math.round(o.hr), 112, 82, 15, o.hrCol || '#ff8a9a');
+    panel(c, 10, 100, 196, 26);
+    text(c, o.goal, 20, 118, 12, '#fff');
+  }
+  function hudRight(c, o) {
+    panel(c, 596, 8, 194, 44);
+    text(c, '\u{1F43E} Rik Rik', 606, 26, 12, '#ffd966');
+    text(c, o.rikText, 606, 44, 12, '#fff', 'left', false);
+  }
+  function hudTrack(c, label, frac, marks, col) {
+    const x = 250, w = 300;
+    panel(c, x - 10, 8, w + 20, 40);
+    text(c, label, x + w / 2, 26, 12, '#fff', 'center');
+    progressTrack(c, frac, marks, x, 34, w, col);
+  }
+  function rikText(gap) { const g = Math.round(Math.abs(gap)); return g < 3 ? 'di samping Anda' : g + ' m di ' + (gap > 0 ? 'depan' : 'belakang'); }
+
+  function drawPlayerFn(s, anim, gear, extra) {
+    return (c, info) => {
+      const ch = player();
+      Ch.drawBack(c, ch, info.x, info.y, info.k / 100, Object.assign({ gear }, anim));
+      if (extra) extra(c, info);
+    };
+  }
+
   // =====================================================================
   // BERSEPEDA
   // =====================================================================
-  const SX = 12, SY = 4, PX = 170, BASE = 300;
-  function cycleGroundY(s, wx) { return BASE - (Cycle.heightAt(wx) - Cycle.heightAt(s.x)) * SY - (s.y > 0 ? 0 : 0); }
-
-  function drawBike(c, s, t) {
-    const gy = cycleGroundY(s, s.x);
-    const ang = Math.atan2(cycleGroundY(s, s.x + 1.2) - cycleGroundY(s, s.x - 1.2), 2.4 * SX);
-    c.save(); c.translate(PX, gy - 13 - s.y * 18); c.rotate(ang);
-    const wheel = (wx) => {
-      c.strokeStyle = '#1b1b1b'; c.lineWidth = 3.2; c.beginPath(); c.arc(wx, 0, 13, 0, 7); c.stroke();
-      c.strokeStyle = '#9aa'; c.lineWidth = 1;
-      for (let i = 0; i < 6; i++) { const a = s.x * 0.95 + i * Math.PI / 3; c.beginPath(); c.moveTo(wx, 0); c.lineTo(wx + Math.cos(a) * 12, Math.sin(a) * 12); c.stroke(); }
-    };
-    wheel(-19); wheel(19);
-    const col = '#e23b3b';
-    limb(c, -19, 0, -8, -20, 3, col); limb(c, -8, -20, 14, -22, 3, col); limb(c, -19, 0, 0, 3, 3, col);
-    limb(c, 0, 3, -8, -20, 3, col); limb(c, 14, -22, 19, 0, 3, col); limb(c, 14, -22, 12, -28, 3, '#333');
-    const ph = s.x * 2.2;
-    const hip = { x: -8, y: -24 };
-    for (let k = 0; k < 2; k++) {
-      const a = ph + k * Math.PI;
-      const f = ik(hip.x, hip.y, Math.cos(a) * 9, 3 + Math.sin(a) * 9, 17, 17, 1);
-      limb(c, hip.x, hip.y, f.kx, f.ky, 5, k ? '#2c3e66' : '#22305a'); limb(c, f.kx, f.ky, f.fx, f.fy, 4.5, k ? '#2c3e66' : '#22305a');
-      c.fillStyle = '#111'; c.fillRect(f.fx - 2, f.fy - 1, 7, 3);
-    }
-    limb(c, hip.x, hip.y, 4, -43, 7, '#f2b134');
-    limb(c, 4, -42, 13, -26, 4, '#e3a02c');
-    c.fillStyle = '#f2c9a0'; c.beginPath(); c.arc(8, -50, 5.5, 0, 7); c.fill();
-    c.fillStyle = '#2a6bd6'; c.beginPath(); c.arc(8, -52, 6.4, Math.PI, 0); c.fill();
-    c.restore();
-  }
-
+  const bendOf = (z) => 6 * Math.sin(z / 140) + 3 * Math.sin(z / 53 + 1);
   function cycle(c, s, t) {
-    const scroll = s.x * SX;
-    sky(c, '#7fc8ff', '#dff3ff');
-    c.fillStyle = '#ffe9a6'; c.beginPath(); c.arc(660, 70, 28, 0, 7); c.fill();
-    clouds(c, scroll, 0.85);
-    ridge(c, scroll * 0.08, 250, 70, '#a9c8d8', 1.2);
-    ridge(c, scroll * 0.18, 285, 50, '#7fae9a', 3.1);
-    // tanah
-    c.beginPath(); c.moveTo(0, H);
-    for (let sx = 0; sx <= W + 6; sx += 6) c.lineTo(sx, cycleGroundY(s, s.x + (sx - PX) / SX));
-    c.lineTo(W, H); c.closePath(); c.fillStyle = '#4f9a47'; c.fill();
-    // pohon & tiang kilometer
-    const x0 = Math.floor(s.x - PX / SX - 4), x1 = Math.ceil(s.x + (W - PX) / SX + 4);
-    for (let wx = x0 - (x0 % 13); wx < x1; wx += 13) {
-      const j = hash(wx);
-      if (j < 0.55) continue;
-      const sx = PX + (wx + j * 6 - s.x) * SX;
-      const gy = cycleGroundY(s, wx + j * 6) - 6;
-      pine(c, sx, gy - 4, 0.9 + j * 0.5, j > 0.8 ? '#2f7a3a' : '#2a6a34');
-    }
-    // jalan
-    c.beginPath();
-    for (let sx = -6; sx <= W + 6; sx += 6) { const y = cycleGroundY(s, s.x + (sx - PX) / SX); sx < 0 ? c.moveTo(sx, y) : c.lineTo(sx, y); }
-    c.strokeStyle = '#4a4a52'; c.lineWidth = 12; c.lineJoin = 'round'; c.stroke();
-    c.strokeStyle = '#7a7a84'; c.lineWidth = 2; c.stroke();
-    // kilometer & garis start/finish
-    for (let m = Math.ceil(x0 / 100) * 100; m < x1; m += 100) {
-      if (m <= 0 || m >= s.len) continue;
-      const sx = PX + (m - s.x) * SX, gy = cycleGroundY(s, m);
-      c.fillStyle = '#fff'; c.fillRect(sx - 1, gy - 26, 2, 22); c.fillStyle = '#fff'; round(c, sx - 14, gy - 40, 28, 14, 4); c.fill();
-      text(c, m + 'm', sx, gy - 29, 10, '#222', 'center');
-    }
-    for (const [wx, lab, col] of [[0, 'START', '#2d9cdb'], [s.len, 'FINISH', '#e23b3b']]) {
-      const sx = PX + (wx - s.x) * SX;
-      if (sx < -60 || sx > W + 60) continue;
-      const gy = cycleGroundY(s, wx);
-      c.fillStyle = '#444'; c.fillRect(sx - 40, gy - 70, 4, 70); c.fillRect(sx + 36, gy - 70, 4, 70);
-      c.fillStyle = col; c.fillRect(sx - 40, gy - 74, 80, 18); text(c, lab, sx, gy - 60, 13, '#fff', 'center');
-    }
-    for (const o of s.obstacles) {
-      if (o.hit && PX + (o.x - s.x) * SX < -20) continue;
-      const sx = PX + (o.x - s.x) * SX; if (sx < -20 || sx > W + 20) continue;
-      const gy = cycleGroundY(s, o.x);
-      c.fillStyle = '#6d6d75'; c.beginPath(); c.moveTo(sx - 10, gy - 4); c.lineTo(sx - 5, gy - 17); c.lineTo(sx + 4, gy - 19); c.lineTo(sx + 11, gy - 4); c.fill();
-      c.fillStyle = '#8b8b94'; c.beginPath(); c.moveTo(sx - 5, gy - 17); c.lineTo(sx + 4, gy - 19); c.lineTo(sx, gy - 10); c.fill();
-    }
-    for (const b of s.bottles) {
-      if (b.taken) continue;
-      const sx = PX + (b.x - s.x) * SX; if (sx < -20 || sx > W + 20) continue;
-      const gy = cycleGroundY(s, b.x) - 30 + Math.sin(t * 4 + b.x) * 3;
-      c.fillStyle = '#4fb3ff'; round(c, sx - 5, gy - 12, 10, 22, 4); c.fill(); c.fillStyle = '#fff'; c.fillRect(sx - 3, gy - 16, 6, 5);
-      c.fillStyle = 'rgba(255,255,255,.6)'; c.fillRect(sx - 3, gy - 7, 2, 10);
-    }
-    drawBike(c, s, t);
-    if (s.v > 10) { c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2; for (let i = 0; i < 6; i++) { const y = 120 + hash(i + Math.floor(t * 8)) * 170, x = 60 + hash(i * 3 + Math.floor(t * 8)) * 500; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 40 + s.v * 2, y); c.stroke(); } }
-    cycleHud(c, s, t);
-  }
-
-  function cycleHud(c, s, t) {
-    panel(c, 10, 8, 250, 62);
-    text(c, Math.round(s.v * 3.6) + '', 22, 50, 38, '#fff');
-    text(c, 'km/jam', 22 + (s.v * 3.6 >= 10 ? 52 : 28), 50, 12, '#cfe', 'left', false);
-    text(c, 'Gigi ' + s.gear, 150, 28, 16, '#ffd966');
-    text(c, 'Waktu ' + fmtTime(s.t), 150, 48, 13, '#fff');
-    text(c, '\u{1F4A7} ' + s.water, 150, 65, 12, '#bfe3ff');
-    bar(c, 24, 76, 190, 14, s.stamina / 100, s.stamina > 30 ? '#4cd964' : '#ff5a4d', 'Tenaga');
-    // profil rute + posisi
-    const x = 280, w = 330, y = 14;
-    panel(c, x - 10, 8, w + 20, 40);
-    text(c, Math.round(s.x) + ' / ' + s.len + ' m', x + w / 2, 26, 12, '#fff', 'center');
-    progressTrack(c, s.x / s.len, null, x, 34, w, '#2d9cdb');
+    const objs = [];
+    s.obstacles.forEach((o, i) => { if (!o.hit) objs.push({ z: o.x, lat: 0, kind: i % 2 ? 'rock' : 'cone', id: i }); });
+    s.bottles.forEach((b, i) => { if (!b.taken) objs.push({ z: b.x, lat: 0, kind: 'bottle', id: i }); });
+    for (let m = 250; m < s.len; m += 250) objs.push({ z: m, lat: 3.2, kind: 'sign', label: m + ' m', id: m });
+    objs.push({ z: s.len, lat: 0, kind: 'arch', label: 'FINISH', col: '#d63a3a', half: 2.6, id: 1 });
+    const rikX = Math.min(s.len, s.t * 6.6);
+    objs.push({ z: rikX, lat: 1.0, kind: 'npc', id: 1, gear: 'cycle', label: 'Rik Rik' });
+    const sc = {
+      pz: s.x, hOf: (z) => Cycle.heightAt(z), curveOf: bendOf, roadHalf: 2.3, maxZ: 150, t, playerZ: 4.5, footY: FOOT,
+      sky: ['#5aa9f0', '#dff2ff'], far: ['#9ec4d6', '#7fb596'], grass: ['#62b050', '#59a548'], path: ['#6e727c', '#737781'],
+      edge: '#e3dccb', stripe: 6, centerLine: true, sideStep: 6,
+      side: (za, q) => {
+        const o = [];
+        if (V.hash(q * 3.1) < 0.8) o.push({ kind: 'pine', lat: -(6 + V.hash(q) * 6), dz: V.hash(q + 5) * 3, id: q });
+        if (V.hash(q * 5.7) < 0.8) o.push({ kind: 'pine', lat: 6 + V.hash(q + 9) * 6, dz: V.hash(q + 3) * 3, id: q + 400 });
+        return o;
+      },
+      objects: objs,
+      drawPlayer: drawPlayerFn(s, { ph: s.x * 1.1, lift: s.y * 100, moving: s.v > 0.4 }, 'cycle'),
+    };
+    V.render(c, sc);
+    // garis kecepatan
+    if (s.v > 11) { c.strokeStyle = 'rgba(255,255,255,' + clamp((s.v - 11) / 16, 0, 0.45) + ')'; c.lineWidth = 2; for (let i = 0; i < 10; i++) { const a = V.hash(i + Math.floor(t * 14)) * Math.PI * 2, r1 = 200 + V.hash(i) * 40; c.beginPath(); c.moveTo(400 + Math.cos(a) * r1, 190 + Math.sin(a) * r1 * 0.6); c.lineTo(400 + Math.cos(a) * (r1 + 60), 190 + Math.sin(a) * (r1 + 60) * 0.6); c.stroke(); } }
+    const hr = 70 + (s.v / 19) * 60 + (100 - s.stamina) * 0.3;
+    hudLeft(c, { clock: clockAt(13 * 60 + 22 + s.t / 6), place: 'Jalur Perbukitan', status: statusOf(s.stamina), stamina: s.stamina, hr, goal: 'Menuju Finish ' + Math.max(0, Math.round(s.len - s.x)) + ' m' });
+    hudTrack(c, Math.round(s.x) + ' / ' + s.len + ' m', s.x / s.len, null, '#2d9cdb');
+    hudRight(c, { rikText: rikText(rikX - s.x) });
+    panel(c, 596, 58, 194, 54);
+    text(c, Math.round(s.v * 3.6) + '', 608, 96, 34, '#fff');
+    text(c, 'km/jam', 608 + (s.v * 3.6 >= 10 ? 52 : 28), 96, 12, '#cfe', 'left', false);
+    text(c, 'Gigi ' + s.gear, 740, 80, 15, '#ffd966', 'center');
+    text(c, '\u{1F4A7} ' + s.water, 740, 100, 13, '#bfe3ff', 'center');
+    bar(c, 14, 134, 150, 13, s.stamina / 100, s.stamina > 30 ? '#4cd964' : '#ff5a4d', 'Tenaga');
   }
 
   // =====================================================================
   // MUNCAK
   // =====================================================================
-  const trailCache = {};
-  function trail(s) {
-    const key = s.mountain.id;
-    if (trailCache[key]) return trailCache[key];
-    const N = 400, X = [0], Y = [0];
-    const L = 2600;
-    for (let i = 1; i <= N; i++) {
-      const p = (i - 0.5) / N, dx = L / N;
-      const steep = Climb.steepAt(p);
-      X.push(X[i - 1] + dx); Y.push(Y[i - 1] - dx * (0.18 + steep * 0.62));
-    }
-    return (trailCache[key] = { X, Y, N });
-  }
-  function trailPos(tr, p) {
-    p = clamp(p, 0, 1); const f = p * tr.N, i = Math.min(tr.N - 1, Math.floor(f));
-    return { x: tr.X[i] + (tr.X[i + 1] - tr.X[i]) * (f - i), y: tr.Y[i] + (tr.Y[i + 1] - tr.Y[i]) * (f - i) };
-  }
-  function trailYAtX(tr, x) {
-    if (x <= 0) return tr.Y[0] + (x) * 0.0;
-    if (x >= tr.X[tr.N]) return tr.Y[tr.N];
-    const i = Math.min(tr.N - 1, Math.floor(x / (tr.X[1])));
-    return tr.Y[i] + (tr.Y[i + 1] - tr.Y[i]) * ((x - tr.X[i]) / (tr.X[i + 1] - tr.X[i]));
-  }
-
   function skyColors(min) {
     const h = min / 60;
     const keys = [[5, '#26335f', '#f2a27a'], [7, '#6fb4ff', '#ffe2b8'], [11, '#5aa9f5', '#d8f0ff'], [15.5, '#5aa9f5', '#ffe9c4'], [17.5, '#d4673a', '#ffb066'], [19, '#1d2349', '#5a3a63']];
@@ -248,195 +196,119 @@
     c.restore();
   }
 
+
   function climb(c, s, t) {
-    const tr = trail(s);
-    const pos = trailPos(tr, s.p);
-    const camX = pos.x - 300, camY = pos.y - 230; // hiker di (300, 230)... lalu +offset ground
+    const m = s.mountain, Lm = m.walkSec * 3, N = s.cum.length - 1;
+    const pz = s.p * Lm;
+    const hOf = (z) => { const f = clamp(z / Lm, 0, 1) * N, i = Math.min(N - 1, Math.floor(f)); return 0.3 * Lm * (s.cum[i] + (s.cum[i + 1] - s.cum[i]) * (f - i)) / N + Math.max(0, z - Lm) * 0.05; };
+    const altF = Climb.altAt(s, s.p) / m.gain;
     const [top, bot] = skyColors(s.min);
-    sky(c, top, bot);
     const h = s.min / 60;
-    // matahari / bulan
     const sunT = clamp((h - 5.5) / 13, 0, 1);
-    const sx = 60 + sunT * 680, sy = 330 - Math.sin(sunT * Math.PI) * 280;
-    c.fillStyle = h < 17.5 ? '#fff3b0' : '#ffd08a'; c.beginPath(); c.arc(sx, sy, 24, 0, 7); c.fill();
-    clouds(c, camX, 0.7);
-    // gunung jauh (ikut kemajuan sedikit)
-    const prog = s.p;
-    ridge(c, camX * 0.05, 270 + prog * 60, 110, '#8fa7c4', 0.7);
-    ridge(c, camX * 0.12, 310 + prog * 50, 80, '#6f8f9a', 2.4);
-    // tanah jalur
-    c.beginPath(); c.moveTo(0, H);
-    for (let px = 0; px <= W + 8; px += 8) c.lineTo(px, trailYAtX(tr, camX + px) - camY);
-    c.lineTo(W, H); c.closePath();
-    const altF = Climb.altAt(s, s.p) / s.mountain.gain;
-    c.fillStyle = mix('#4a9a49', '#8a8f96', clamp(altF * 1.4, 0, 1)); c.fill();
-    // pohon / batu menurut ketinggian
-    for (let i = 0; i < 90; i++) {
-      const wx = i * 29 + hash(i) * 20; const rel = wx - camX;
-      if (rel < -30 || rel > W + 30) continue;
-      const wy = trailYAtX(tr, wx) - camY;
-      const frac = wx / tr.X[tr.N];
-      if (hash(i * 7) < 0.15 + frac * 0.4 && frac > 0.55) { c.fillStyle = '#9aa0a8'; c.beginPath(); c.moveTo(rel - 8, wy + 8); c.lineTo(rel - 3, wy - 6); c.lineTo(rel + 7, wy - 4); c.lineTo(rel + 10, wy + 8); c.fill(); continue; }
-      if (frac < 0.75) pine(c, rel, wy + 12, 0.9 + hash(i * 3) * 0.7, frac < 0.45 ? '#2f7a3a' : '#3b6a52');
-    }
+    const grassA = mix('#56a850', '#8e9298', clamp(altF * 1.5, 0, 1)), grassB = mix('#4d9d49', '#868a91', clamp(altF * 1.5, 0, 1));
+    const objs = [];
+    Climb.POSTS.forEach((q, k) => objs.push({ z: q * Lm, lat: 2.6, kind: 'post', label: 'Pos ' + (k + 1), id: k }));
+    objs.push({ z: Lm, lat: 1.8, kind: 'flag', id: 1 });
+    [0.1, 0.32, 0.58, 0.81].forEach((q, i) => objs.push({ z: q * Lm, lat: (i % 2 ? 1.5 : -1.5), kind: 'npc', still: true, gear: 'hike', id: i + 2 }));
+    const rikP = Math.min(1, s.t / (m.walkSec * 1.3));
+    objs.push({ z: rikP * Lm, lat: 0.9, kind: 'npc', id: 1, gear: 'hike', label: 'Rik Rik', still: !s.moving });
+    const sc = {
+      pz, hOf, curveOf: (z) => 5 * Math.sin(z / 45) + 2.5 * Math.sin(z / 19 + 2), roadHalf: 1.25, maxZ: 90, t, playerZ: 4.5, footY: FOOT,
+      sky: [top, bot], far: [mix('#8fa7c4', top, 0.25), mix('#6f8f9a', bot, 0.2)], grass: [grassA, grassB], path: ['#cdac78', '#c6a673'],
+      edge: '#8a6a45', stripe: 5, sideStep: 5,
+      sun: { x: 60 + sunT * 680, y: 150 - Math.sin(sunT * Math.PI) * 110, col: h < 17.5 ? '#fff3b0' : '#ffd08a' },
+      side: (za, q) => {
+        const f = za / Lm, o = [];
+        const kind = (f > 0.62 && V.hash(q * 1.7) < 0.7) ? 'bare' : (f < 0.8 ? 'pine' : null);
+        if (kind && V.hash(q * 3.3) < 0.8) o.push({ kind, lat: -(4.2 + V.hash(q) * 5), dz: V.hash(q + 5) * 2, id: q });
+        if (kind && V.hash(q * 6.1) < 0.8) o.push({ kind, lat: 4.2 + V.hash(q + 9) * 5, dz: V.hash(q + 3) * 2, id: q + 400 });
+        return o;
+      },
+      objects: objs,
+      drawPlayer: drawPlayerFn(s, { ph: pz * 3.4, moving: s.moving }, 'hike', (c2, info) => {
+        if (s.dodge > 0) { c2.fillStyle = 'rgba(120,200,255,.25)'; c2.beginPath(); c2.arc(info.x, info.y - 80, 70, 0, 7); c2.fill(); }
+      }),
+    };
+    V.render(c, sc);
     // salju di dekat puncak
-    if (altF > 0.7) { c.fillStyle = 'rgba(255,255,255,.75)'; for (let px = 0; px < W; px += 8) { const wy = trailYAtX(tr, camX + px) - camY; if (camX + px > tr.X[tr.N] * 0.8) c.fillRect(px, wy, 8, 6); } }
-    // jalur
-    c.beginPath();
-    for (let px = -8; px <= W + 8; px += 8) { const y = trailYAtX(tr, camX + px) - camY; px < 0 ? c.moveTo(px, y) : c.lineTo(px, y); }
-    c.strokeStyle = '#c9a874'; c.lineWidth = 7; c.lineJoin = 'round'; c.stroke();
-    // pos
-    for (let k = 0; k < Climb.POSTS.length; k++) {
-      const pp = trailPos(tr, Climb.POSTS[k]); const rx = pp.x - camX, ry = pp.y - camY;
-      if (rx < -60 || rx > W + 60) continue;
-      c.fillStyle = '#7a4a2a'; c.fillRect(rx - 16, ry - 28, 32, 22); c.fillStyle = '#b5532e'; c.beginPath(); c.moveTo(rx - 20, ry - 28); c.lineTo(rx, ry - 44); c.lineTo(rx + 20, ry - 28); c.fill();
-      c.fillStyle = '#ffe9a6'; c.fillRect(rx - 4, ry - 22, 8, 10);
-      text(c, 'Pos ' + (k + 1), rx, ry - 50, 12, '#fff', 'center');
-    }
-    // puncak
-    const top0 = trailPos(tr, 1); const tx = top0.x - camX, ty = top0.y - camY;
-    if (tx > -40 && tx < W + 40) { c.fillStyle = '#ddd'; c.fillRect(tx - 1.5, ty - 50, 3, 50); c.fillStyle = '#e23b3b'; c.beginPath(); c.moveTo(tx + 1, ty - 50); c.lineTo(tx + 30, ty - 42); c.lineTo(tx + 1, ty - 34); c.fill(); text(c, 'PUNCAK', tx, ty - 58, 13, '#fff', 'center'); }
-    // pendaki
-    const ahead = trailPos(tr, Math.min(1, s.p + 0.004)), behind = trailPos(tr, Math.max(0, s.p - 0.004));
-    const ang = Math.atan2(ahead.y - behind.y, ahead.x - behind.x);
-    const hx = 300, hy = pos.y - camY;
+    if (altF > 0.75) { c.fillStyle = 'rgba(255,255,255,' + clamp((altF - 0.75) * 2.2, 0, 0.5) + ')'; c.fillRect(0, 0, W, H); }
     // batu jatuh
     if (s.rock > 0) {
-      const f = 1 - s.rock / 1.4;
-      const ry = -40 + (hy - 18 + 40) * f * f;
-      c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(hx + 6, hy + 2, 18 * f + 4, 4, 0, 0, 7); c.fill();
-      c.fillStyle = '#7b7b84'; c.beginPath(); c.arc(hx + 6, ry, 11, 0, 7); c.fill(); c.fillStyle = '#9b9ba5'; c.beginPath(); c.arc(hx + 3, ry - 3, 5, 0, 7); c.fill();
-      if (Math.floor(t * 8) % 2 === 0) { c.fillStyle = '#ffcc33'; c.beginPath(); c.moveTo(hx + 6, hy - 112); c.lineTo(hx - 12, hy - 80); c.lineTo(hx + 24, hy - 80); c.fill(); text(c, '!', hx + 6, hy - 84, 22, '#222', 'center'); }
+      const f = 1 - s.rock / 1.4, hx = 400;
+      const ry = -40 + (FOOT - 70 + 40) * f * f, rr = 12 + 22 * f * f;
+      c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(hx, FOOT + 2, 14 + 30 * f, 5 + 5 * f, 0, 0, 7); c.fill();
+      c.fillStyle = '#7b7b84'; c.beginPath(); c.arc(hx, ry, rr, 0, 7); c.fill(); c.fillStyle = '#9b9ba5'; c.beginPath(); c.arc(hx - rr * 0.3, ry - rr * 0.3, rr * 0.45, 0, 7); c.fill();
+      if (Math.floor(t * 8) % 2 === 0) { c.fillStyle = '#ffcc33'; c.beginPath(); c.moveTo(400, 150); c.lineTo(378, 190); c.lineTo(422, 190); c.fill(); text(c, '!', 400, 186, 24, '#222', 'center'); }
     }
-    if (s.dodge > 0) { c.fillStyle = 'rgba(120,200,255,.25)'; c.beginPath(); c.arc(hx, hy - 28, 40, 0, 7); c.fill(); }
-    drawHiker(c, s, t, hx, hy, ang);
-    // kabut
     if (s.fog > 0) { const a = clamp(Math.min(s.fog, 3) / 3, 0, 1) * 0.55; c.fillStyle = 'rgba(235,240,245,' + a + ')'; c.fillRect(0, 0, W, H); }
-    // malam / senja
     if (h > 16.5) { c.fillStyle = 'rgba(20,20,60,' + clamp((h - 16.5) * 0.35, 0, 0.5) + ')'; c.fillRect(0, 0, W, H); }
     if (s.stumble > 0) { c.fillStyle = 'rgba(255,60,40,' + clamp(s.stumble * 0.25, 0, 0.3) + ')'; c.fillRect(0, 0, W, H); }
-    climbHud(c, s, t);
+    climbHud(c, s, t, rikP * Lm - pz, Lm);
   }
 
-  function climbHud(c, s, t) {
-    panel(c, 10, 8, 262, 78);
-    text(c, Climb.clock(s.min), 22, 40, 30, '#fff');
-    text(c, Math.round(Climb.altAt(s, s.p)) + ' m', 118, 30, 16, '#ffd966');
-    text(c, Math.round(Climb.tempAt(s)) + '\u00B0C', 118, 48, 14, Climb.tempAt(s) < 12 ? '#9fd4ff' : '#fff');
-    text(c, '\u{1F4A7}' + s.water + '  \u{1F36B}' + s.food, 188, 30, 13, '#fff');
-    text(c, s.jacket ? '\u{1F9E5} jaket' : '', 188, 48, 12, '#ffb199');
-    bar(c, 24, 56, 118, 12, s.stamina / 100, s.stamina > 30 ? '#4cd964' : '#ff5a4d', 'Tenaga');
-    bar(c, 152, 56, 108, 12, s.thirst / 100, s.thirst > 25 ? '#4fb3ff' : '#ff8a4d', 'Haus');
-    const x = 290, w = 310;
-    panel(c, x - 10, 8, w + 20, 40);
-    text(c, s.mountain.name + '  ' + Math.round(s.p * 100) + '%', x + w / 2, 26, 12, '#fff', 'center');
-    progressTrack(c, s.p, Climb.POSTS, x, 34, w, '#8ad24a');
+  function climbHud(c, s, t, rikGap, Lm) {
+    const steep = Climb.steepAt(s.p);
+    const hr = 78 + (s.moving ? steep * 45 : 0) + (100 - s.stamina) * 0.45;
+    hudLeft(c, { clock: Climb.clock(s.min), place: s.mountain.name, status: statusOf(s.stamina), stamina: s.stamina, hr, goal: 'Menuju Puncak ' + Math.max(0, Math.round((1 - s.p) * Lm)) + ' m' });
+    hudTrack(c, s.mountain.name + '  ' + Math.round(s.p * 100) + '%', s.p, Climb.POSTS, '#8ad24a');
+    hudRight(c, { rikText: rikText(rikGap) });
+    panel(c, 596, 58, 194, 56);
+    text(c, Math.round(Climb.altAt(s, s.p)) + ' m', 606, 80, 16, '#ffd966');
+    text(c, Math.round(Climb.tempAt(s)) + '\u00B0C', 690, 80, 14, Climb.tempAt(s) < 12 ? '#9fd4ff' : '#fff');
+    text(c, '\u{1F4A7}' + s.water + '  \u{1F36B}' + s.food, 606, 104, 13, '#fff');
+    text(c, s.jacket ? '\u{1F9E5} jaket' : '', 700, 104, 12, '#ffb199');
+    bar(c, 14, 134, 110, 12, s.stamina / 100, s.stamina > 30 ? '#4cd964' : '#ff5a4d', 'Tenaga');
+    bar(c, 132, 134, 100, 12, s.thirst / 100, s.thirst > 25 ? '#4fb3ff' : '#ff8a4d', 'Haus');
     const left = Climb.DEADLINE_MIN - s.min;
-    if (left < 180 && left > 0) text(c, 'Hari mulai gelap! Segera ke puncak', 560, 70, 14, '#ffcc66', 'center');
-    if (s.postMsg > 0) text(c, 'Pos! Bekal diisi ulang', 560, 86, 16, '#b6ff9a', 'center');
-    if (s.stumble > 0) text(c, 'Tersandung!', 560, 124, 18, '#ff8a7a', 'center');
-    if (s.rock > 0) text(c, 'BATU! Tekan HINDAR', 560, 104, 18, '#ffe066', 'center');
+    if (left < 180 && left > 0) text(c, 'Hari mulai gelap! Segera ke puncak', 400, 138, 14, '#ffcc66', 'center');
+    if (s.postMsg > 0) text(c, 'Pos! Bekal diisi ulang', 400, 94, 16, '#b6ff9a', 'center');
+    if (s.stumble > 0) text(c, 'Tersandung!', 400, 72, 18, '#ff8a7a', 'center');
+    if (s.rock > 0) text(c, 'BATU! Tekan HINDAR', 400, 116, 18, '#ffe066', 'center');
   }
 
   // =====================================================================
   // JOGGING
   // =====================================================================
-  const JX = 40, JPX = 260, JGY = 236;
-  function drawRunner(c, s, t) {
-    const ph = s.x * 2.7;
-    const gy = JGY - s.y * 22;
-    c.save(); c.translate(JPX, gy);
-    const lean = clamp(s.v * 1.6, 0, 9);
-    const hip = { x: 0, y: -30 };
-    for (let k = 0; k < 2; k++) {
-      const a = ph + k * Math.PI;
-      const fx = Math.sin(a) * 17 - 2, fy = s.y > 0.05 ? -10 - k * 6 : -Math.max(0, Math.cos(a)) * 13;
-      const f = ik(hip.x, hip.y, fx, fy, 16, 15, 1);
-      limb(c, hip.x, hip.y, f.kx, f.ky, 6, k ? '#3a3f55' : '#2b2f44'); limb(c, f.kx, f.ky, f.fx, f.fy, 5, k ? '#3a3f55' : '#2b2f44');
-      c.fillStyle = '#fff'; c.fillRect(f.fx - 2, f.fy - 3, 9, 4);
-    }
-    limb(c, hip.x, hip.y, hip.x + lean, -52, 10, '#f28c28');
-    c.fillStyle = '#f2c9a0'; c.beginPath(); c.arc(hip.x + lean + 3, -60, 6.4, 0, 7); c.fill();
-    c.fillStyle = '#2a2a2a'; c.beginPath(); c.arc(hip.x + lean + 3, -62, 6.6, Math.PI * 0.95, Math.PI * 2.1); c.fill();
-    for (let k = 0; k < 2; k++) {
-      const a = ph + Math.PI * (k + 1);
-      const ex = hip.x + lean + 4 + Math.sin(a) * 10, ey = -34 + Math.cos(a) * 2;
-      limb(c, hip.x + lean + 1, -48, ex, ey, 4, k ? '#f0a95c' : '#e3a02c');
-    }
-    c.restore();
-  }
-
   function jog(c, s, t) {
-    const scroll = s.x * JX;
-    sky(c, '#8fd1ff', '#f4fbff');
-    c.fillStyle = '#fff2b0'; c.beginPath(); c.arc(130, 76, 26, 0, 7); c.fill();
-    clouds(c, scroll, 0.9);
-    ridge(c, scroll * 0.1, 190, 55, '#b3d4cf', 0.4);
-    // pohon taman (dua lapis)
-    for (let layer = 0; layer < 2; layer++) {
-      const sp = layer ? 0.55 : 0.3, k = layer ? 34 : 52;
-      const start = Math.floor(scroll * sp / k);
-      for (let i = start - 1; i < start + Math.ceil(W / k) + 2; i++) {
-        const j = hash(i + layer * 100);
-        const x = i * k - scroll * sp + j * 16;
-        const sz = (layer ? 1.15 : 0.8) * (0.9 + j * 0.5), y = layer ? 232 : 212;
-        c.fillStyle = '#6b4423'; c.fillRect(x - 3 * sz, y - 28 * sz, 6 * sz, 30 * sz);
-        c.fillStyle = layer ? '#3a9a4a' : '#5ab06a'; c.beginPath(); c.arc(x, y - 40 * sz, 22 * sz, 0, 7); c.arc(x + 14 * sz, y - 30 * sz, 15 * sz, 0, 7); c.arc(x - 13 * sz, y - 30 * sz, 14 * sz, 0, 7); c.fill();
-      }
-    }
-    // rumput + jalan
-    c.fillStyle = '#5fae52'; c.fillRect(0, 226, W, H - 226);
-    c.fillStyle = '#b9805a'; c.fillRect(0, JGY, W, 70);
-    c.fillStyle = '#a56f4b'; c.fillRect(0, JGY, W, 4);
-    c.fillStyle = 'rgba(255,255,255,.5)';
-    for (let i = 0; i < 14; i++) { const x = ((i * 70 - scroll) % 980 + 980) % 980 - 90; c.fillRect(x, JGY + 36, 38, 3); }
-    // marka jarak tiap 100 m
-    for (let m = Math.ceil((s.x - JPX / JX) / 100) * 100; m < s.x + (W - JPX) / JX + 2; m += 100) {
-      if (m < 0 || m > s.len) continue;
-      const sx = JPX + (m - s.x) * JX;
-      c.fillStyle = '#fff'; c.fillRect(sx - 1.5, JGY - 30, 3, 30); c.fillStyle = '#f5f5f5'; round(c, sx - 20, JGY - 48, 40, 18, 5); c.fill(); text(c, m + ' m', sx, JGY - 35, 11, '#333', 'center');
-    }
-    for (const [wx, lab, col] of [[0, 'START', '#2d9cdb'], [s.len, 'FINISH', '#e23b3b']]) {
-      const sx = JPX + (wx - s.x) * JX; if (sx < -60 || sx > W + 60) continue;
-      c.fillStyle = '#555'; c.fillRect(sx - 50, JGY - 84, 5, 84); c.fillRect(sx + 45, JGY - 84, 5, 84);
-      c.fillStyle = col; c.fillRect(sx - 50, JGY - 88, 100, 20); text(c, lab, sx, JGY - 73, 14, '#fff', 'center');
-    }
-    for (const o of s.obstacles) {
-      const sx = JPX + (o.x - s.x) * JX; if (sx < -30 || sx > W + 30) continue;
-      if (o.kind === 0) { c.fillStyle = '#5b8fc4'; c.beginPath(); c.ellipse(sx, JGY + 6, 30, 6, 0, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.5)'; c.beginPath(); c.ellipse(sx - 6, JGY + 4, 10, 2, 0, 0, 7); c.fill(); }
-      else if (o.kind === 1) { c.fillStyle = '#8a5a30'; c.fillRect(sx - 18, JGY - 18, 36, 6); c.fillRect(sx - 16, JGY - 12, 4, 14); c.fillRect(sx + 12, JGY - 12, 4, 14); c.fillRect(sx - 18, JGY - 32, 36, 5); }
-      else { c.fillStyle = '#ff7a1a'; c.beginPath(); c.moveTo(sx, JGY - 26); c.lineTo(sx - 10, JGY + 2); c.lineTo(sx + 10, JGY + 2); c.fill(); c.fillStyle = '#fff'; c.fillRect(sx - 6, JGY - 14, 12, 4); }
-    }
-    drawRunner(c, s, t);
-    if (s.v > 4.5) { c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 2; for (let i = 0; i < 5; i++) { const y = 150 + hash(i + Math.floor(t * 9)) * 130, x = 70 + hash(i * 3 + Math.floor(t * 9)) * 120; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 40, y); c.stroke(); } }
-    jogHud(c, s, t);
-  }
-
-  function jogHud(c, s, t) {
-    panel(c, 10, 8, 262, 86);
-    // detak jantung
-    const hrCol = Jog.inZone(s.hr) ? '#5be37d' : (s.hr > Jog.ZONE_HI ? '#ff6a5a' : '#ffd966');
-    text(c, '\u2764 ' + Math.round(s.hr), 22, 40, 28, hrCol);
-    text(c, 'bpm', 118, 40, 12, '#cfe', 'left', false);
-    text(c, (s.v * 3.6).toFixed(1) + ' km/jam', 168, 30, 14, '#fff');
-    text(c, fmtTime(s.t), 168, 48, 14, '#cfe');
-    // zona
-    const gx = 22, gw = 236, gy = 52;
-    const lo = 80, hi = 200, px = (v) => gx + (clamp(v, lo, hi) - lo) / (hi - lo) * gw;
+    const objs = [];
+    s.obstacles.forEach((o, i) => { if (!o.hit) objs.push({ z: o.x, lat: 0, kind: ['cone', 'rock', 'puddle'][o.kind % 3], id: i }); });
+    for (let m = 250; m < s.len; m += 250) objs.push({ z: m, lat: 3.4, kind: 'sign', label: m + ' m', id: m });
+    for (let m = 120; m < s.len; m += 260) objs.push({ z: m, lat: -3.6, kind: 'bench', id: m });
+    objs.push({ z: s.len, lat: 0, kind: 'arch', label: 'FINISH', col: '#d6457a', half: 2.8, id: 1 });
+    const rikX = Math.min(s.len, s.t * 3.3);
+    objs.push({ z: rikX, lat: 1.1, kind: 'npc', id: 1, gear: 'jog', label: 'Rik Rik' });
+    const sc = {
+      pz: s.x, hOf: (z) => 1.2 * Math.sin(z / 60), curveOf: (z) => 4 * Math.sin(z / 80) + 2 * Math.sin(z / 31 + 1), roadHalf: 2.4, maxZ: 110, t, playerZ: 4.5, footY: FOOT,
+      sky: ['#9fd0f5', '#ffeaf3'], far: ['#d3b4cc', '#c39cb8'], grass: ['#86c46c', '#7dbb65'], path: ['#bdb6a9', '#c3bcae'],
+      edge: '#8a8478', stripe: 3, sideStep: 5,
+      side: (za, q) => {
+        const o = [];
+        if (V.hash(q * 3.1) < 0.9) o.push({ kind: 'sakura', lat: -(5 + V.hash(q) * 5), dz: V.hash(q + 5) * 2, id: q });
+        if (V.hash(q * 5.7) < 0.9) o.push({ kind: 'sakura', lat: 5 + V.hash(q + 9) * 5, dz: V.hash(q + 3) * 2, id: q + 400 });
+        if (q % 2 === 0) { o.push({ kind: 'lantern', lat: -3.2, id: q }); o.push({ kind: 'lantern', lat: 3.2, id: q + 1 }); }
+        return o;
+      },
+      petals: true,
+      objects: objs,
+      drawPlayer: drawPlayerFn(s, { ph: s.x * 2.3, lift: s.y * 100, moving: s.v > 0.3 }, 'jog'),
+    };
+    V.render(c, sc);
+    hudLeft(c, { clock: clockAt(7 * 60 + s.t / 6), place: 'Taman Sakura', status: statusOf(s.stamina), stamina: s.stamina, hr: s.hr, hrCol: Jog.inZone(s.hr) ? '#5be37d' : (s.hr > Jog.ZONE_HI ? '#ff6a5a' : '#ffd966'), goal: 'Menuju Finish ' + Math.max(0, Math.round(s.len - s.x)) + ' m' });
+    hudTrack(c, Math.round(s.x) + ' / ' + s.len + ' m', s.x / s.len, null, '#f28c28');
+    hudRight(c, { rikText: rikText(rikX - s.x) });
+    // zona detak jantung
+    panel(c, 596, 58, 194, 62);
+    const gx = 606, gw = 174, gy = 70, lo = 80, hi = 200, px = (v) => gx + (clamp(v, lo, hi) - lo) / (hi - lo) * gw;
     c.fillStyle = 'rgba(255,255,255,.18)'; round(c, gx, gy, gw, 10, 5); c.fill();
     c.fillStyle = 'rgba(80,220,120,.7)'; c.fillRect(px(Jog.ZONE_LO), gy, px(Jog.ZONE_HI) - px(Jog.ZONE_LO), 10);
     c.fillStyle = '#fff'; c.beginPath(); c.moveTo(px(s.hr), gy + 13); c.lineTo(px(s.hr) - 5, gy + 20); c.lineTo(px(s.hr) + 5, gy + 20); c.fill();
-    text(c, 'Zona hijau 135-160', gx, gy + 31, 10, '#b6ffc8', 'left', false);
-    bar(c, 280, 18, 140, 13, s.stamina / 100, s.stamina > 30 ? '#4cd964' : '#ff5a4d', 'Tenaga');
-    text(c, '\u{1F4A7} ' + s.water, 430, 30, 13, '#bfe3ff');
-    const x = 470, w = 230;
-    panel(c, x - 10, 40, w + 20, 40);
-    text(c, Math.round(s.x) + ' / ' + s.len + ' m', x + w / 2, 58, 12, '#fff', 'center');
-    progressTrack(c, s.x / s.len, null, x, 66, w, '#f28c28');
+    text(c, 'Zona hijau 135-160', gx, gy + 34, 10, '#b6ffc8', 'left', false);
+    text(c, (s.v * 3.6).toFixed(1) + ' km/jam   \u{1F4A7}' + s.water, gx, gy + 50, 11, '#fff', 'left', false);
+    bar(c, 14, 134, 130, 13, s.stamina / 100, s.stamina > 30 ? '#4cd964' : '#ff5a4d', 'Tenaga');
     const nxt = s.lastSide === 'L' ? 'KANAN' : 'KIRI';
     if (s.t < 25 || s.cadence < 1) text(c, 'Ketuk bergantian: ' + (s.lastSide ? nxt : 'KIRI') + ' dulu', 400, 120, 16, '#fff', 'center');
     if (s.stumble > 0) text(c, 'Tersandung!', 400, 145, 18, '#ff8a7a', 'center');
   }
 
-  OS.draw = { cycle, climb, jog, W, H, fmtTime };
+  OS.draw = { cycle, climb, jog, W, H, fmtTime, player: null };
 })(typeof window !== 'undefined' ? window : globalThis);
